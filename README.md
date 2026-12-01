@@ -1,4 +1,7 @@
 # VoltRide – Contextualização e requisitos
+
+# link do video : https://youtu.be/gKa7nX49uGo
+
 # Contextualização do sistema
 
 O VoltRide é um e-commerce de motos e scooters elétricas, desenvolvido como aplicação web com arquitetura cliente-servidor. O cliente navega pelo catálogo sem precisar de login, monta o carrinho e, para finalizar a compra, cria uma conta e informa o endereço de entrega. O sistema aplica automaticamente descontos por quantidade e calcula o frete conforme o estado e o valor da compra.

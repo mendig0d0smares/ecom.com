@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
 const { Op } = require('sequelize')
 const { Usuario } = require('../models/rel')
+const { hashCPF } = require('../utils/cripto')
 
 const CAMPOS_ENDERECO = ['cep', 'logradouro', 'complemento', 'bairro', 'localidade', 'uf', 'numero']
 
@@ -44,7 +45,7 @@ function podeAcessar(req, id) {
 async function buscarConflito(email, cpf, idIgnorar) {
     const condicoes = []
     if (email) condicoes.push({ email })
-    if (cpf) condicoes.push({ cpf })
+    if (cpf) condicoes.push({ cpfHash: hashCPF(cpf) })
     if (condicoes.length === 0) return null
 
     const where = { [Op.or]: condicoes }

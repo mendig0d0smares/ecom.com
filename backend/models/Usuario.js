@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize')
 const db = require('../db/conn')
+const { criptografar, descriptografar, hashCPF, formatarCPF } = require('../utils/cripto')
 
 const Usuario = db.define('usuario', {
     codUsuario: {
@@ -24,10 +25,26 @@ const Usuario = db.define('usuario', {
         type: DataTypes.STRING(20),
         allowNull: false
     },
-    cpf: { 
-        type: DataTypes.STRING(14),
+    // CPF guardado CRIPTOGRAFADO (AES-256-GCM). Ao ler, o valor volta descriptografado.
+    cpf: {
+        type: DataTypes.STRING(255),
         allowNull: false,
-        unique: true
+        set(valor) {
+            this.setDataValue('cpf', criptografar(formatarCPF(valor)))
+            this.setDataValue('cpfHash', hashCPF(valor))
+        },
+        get() {
+            return descriptografar(this.getDataValue('cpf'))
+        }
+    },
+    // Índice cego (HMAC do CPF): garante CPF único sem expor o número. Nunca é retornado pela API.
+    cpfHash: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        unique: true,
+        get() {
+            return undefined
+        }
     },
     identidade: {
         type: DataTypes.STRING(20),
