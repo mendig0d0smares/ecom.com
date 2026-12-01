@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Entrar – VoltRide</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header id="site-header"></header>
+
+    <main class="container">
+        <div class="auth-wrap">
+            <div class="panel">
+                <h1 style="font-size:1.6rem">Entrar</h1>
+                <p class="muted">Acesse sua conta para finalizar pedidos e acompanhar entregas.</p>
+
+                <div id="aviso"></div>
+
+                <form id="form-login" novalidate>
+                    <div class="form-grid">
+                        <div class="field span-2">
+                            <label for="email">E-mail</label>
+                            <input id="email" type="email" autocomplete="username" required>
+                        </div>
+                        <div class="field span-2">
+                            <label for="senha">Senha</label>
+                            <input id="senha" type="password" autocomplete="current-password" required>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-block" type="submit" id="btn-entrar">Entrar</button>
+                    </div>
+                </form>
+                <p style="margin-top:16px" class="muted">Ainda não tem conta? <a href="cadastro.html">Cadastre-se</a></p>
+            </div>
+        </div>
+    </main>
+
+    <footer id="site-footer"></footer>
+    <script src="js/app.js"></script>
+    <script src="js/pages/login.js"></script>
+</body>
+</html>

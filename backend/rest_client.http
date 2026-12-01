@@ -1,0 +1,537 @@
+### =====================================================================
+### VoltRide – Testes de integração (extensão "REST Client" do VS Code)
+### Pré-requisitos:  npm run sync  &&  npm run seed  &&  npm start
+### Admin criado pelo seed: admin@voltride.com / Admin@123
+### Execute as requisições de cima para baixo (clique em "Send Request").
+### =====================================================================
+
+@baseUrl = http://localhost:3000
+@json = application/json
+
+### ---------------------------------------------------------------------
+### 0. HEALTH CHECK
+### ---------------------------------------------------------------------
+GET {{baseUrl}}/
+
+### ---------------------------------------------------------------------
+### 1. USUÁRIOS – CADASTRO PÚBLICO (valida CPF matematicamente)
+### ---------------------------------------------------------------------
+
+### 1.1 CPF inválido -> 400
+POST {{baseUrl}}/usuarios
+Content-Type: {{json}}
+
+{
+  "nome": "Cliente CPF Invalido",
+  "email": "invalido@teste.com",
+  "senha": "123456",
+  "telefone": "(48) 99999-1111",
+  "cpf": "111.111.111-11",
+  "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro",
+  "localidade": "Florianópolis", "uf": "SC", "numero": "10"
+}
+
+### 1.2 Endereço ausente -> 400
+POST {{baseUrl}}/usuarios
+Content-Type: {{json}}
+
+{
+  "nome": "Cliente Sem Endereco",
+  "email": "semend@teste.com",
+  "senha": "123456",
+  "telefone": "(48) 99999-1111",
+  "cpf": "111.444.777-35"
+}
+
+### 1.3 Cadastro válido -> 201 (tipo_usuario enviado no corpo é ignorado: sempre CLIENTE)
+POST {{baseUrl}}/usuarios
+Content-Type: {{json}}
+
+{
+  "nome": "Maria Cliente",
+  "email": "maria@teste.com",
+  "senha": "123456",
+  "telefone": "(48) 99999-1111",
+  "cpf": "111.444.777-35",
+  "identidade": "1234567",
+  "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro",
+  "localidade": "Florianópolis", "uf": "SC", "numero": "10", "complemento": "Apto 2",
+  "tipo_usuario": "ADMIN"
+}
+
+### 1.4 E-mail/CPF repetido -> 409
+POST {{baseUrl}}/usuarios
+Content-Type: {{json}}
+
+{
+  "nome": "Maria Duplicada",
+  "email": "maria@teste.com",
+  "senha": "123456",
+  "telefone": "(48) 99999-1111",
+  "cpf": "111.444.777-35",
+  "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro",
+  "localidade": "Florianópolis", "uf": "SC", "numero": "10"
+}
+
+### ---------------------------------------------------------------------
+### 2. LOGIN (gera o token JWT)
+### ---------------------------------------------------------------------
+
+### 2.1 Login do ADMIN
+# @name loginAdmin
+POST {{baseUrl}}/login
+Content-Type: {{json}}
+
+{ "email": "admin@voltride.com", "senha": "Admin@123" }
+
+###
+@tokenAdmin = {{loginAdmin.response.body.token}}
+
+### 2.2 Login do CLIENTE
+# @name loginCliente
+POST {{baseUrl}}/login
+Content-Type: {{json}}
+
+{ "email": "maria@teste.com", "senha": "123456" }
+
+###
+@tokenCliente = {{loginCliente.response.body.token}}
+@idCliente = {{loginCliente.response.body.usuario.codUsuario}}
+
+### 2.3 Senha errada -> 401
+POST {{baseUrl}}/login
+Content-Type: {{json}}
+
+{ "email": "maria@teste.com", "senha": "errada" }
+
+### ---------------------------------------------------------------------
+### 3. ROTAS PÚBLICAS – CATÁLOGO
+### ---------------------------------------------------------------------
+
+### 3.1 Listar categorias
+GET {{baseUrl}}/categorias
+
+### 3.2 Buscar categoria por nome
+GET {{baseUrl}}/categorias/buscar?nome=moto
+
+### 3.3 Categoria por código (com produtos)
+GET {{baseUrl}}/categorias/1
+
+### 3.4 Listar produtos (com categoria e estoque)
+GET {{baseUrl}}/produtos
+
+### 3.5 Buscar produtos por nome
+GET {{baseUrl}}/produtos/buscar?nome=volt
+
+### 3.6 Filtrar por categoria
+GET {{baseUrl}}/produtos/buscar?idCategoria=1
+
+### 3.7 Produto por código
+GET {{baseUrl}}/produtos/1
+
+### 3.8 Produto inexistente -> 404
+GET {{baseUrl}}/produtos/9999
+
+### ---------------------------------------------------------------------
+### 4. SEGURANÇA – TOKEN E PERFIS
+### ---------------------------------------------------------------------
+
+### 4.1 Rota privada sem token -> 401
+GET {{baseUrl}}/usuarios/perfil
+
+### 4.2 Token inválido -> 401
+GET {{baseUrl}}/usuarios/perfil
+Authorization: Bearer token.invalido.aqui
+
+### 4.3 Cliente tentando rota de admin -> 403
+GET {{baseUrl}}/usuarios
+Authorization: Bearer {{tokenCliente}}
+
+### 4.4 Cliente tentando cadastrar produto -> 403
+POST {{baseUrl}}/produtos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{ "idCategoria": 1, "nome": "Moto Hacker", "preco": 1 }
+
+### ---------------------------------------------------------------------
+### 5. PERFIL DO USUÁRIO (PUT / PATCH)
+### ---------------------------------------------------------------------
+
+### 5.1 Perfil do usuário logado
+GET {{baseUrl}}/usuarios/perfil
+Authorization: Bearer {{tokenCliente}}
+
+### 5.2 PUT – atualização completa
+PUT {{baseUrl}}/usuarios/{{idCliente}}
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{
+  "nome": "Maria Cliente Silva",
+  "email": "maria@teste.com",
+  "telefone": "(48) 98888-2222",
+  "cpf": "111.444.777-35",
+  "identidade": "1234567",
+  "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro",
+  "localidade": "Florianópolis", "uf": "SC", "numero": "20"
+}
+
+### 5.3 PATCH – atualização parcial
+PATCH {{baseUrl}}/usuarios/{{idCliente}}
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{ "telefone": "(48) 97777-3333" }
+
+### 5.4 PATCH tentando virar ADMIN (campo ignorado para cliente)
+PATCH {{baseUrl}}/usuarios/{{idCliente}}
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{ "tipo_usuario": "ADMIN" }
+
+### 5.5 Cliente acessando outro usuário (id 1 = admin) -> 403
+GET {{baseUrl}}/usuarios/1
+Authorization: Bearer {{tokenCliente}}
+
+### 5.6 ADMIN lista usuários
+GET {{baseUrl}}/usuarios
+Authorization: Bearer {{tokenAdmin}}
+
+### 5.7 ADMIN busca usuário por nome
+GET {{baseUrl}}/usuarios/buscar?nome=maria
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------------------------------------------------------------------
+### 6. CATEGORIAS (ADMIN)
+### ---------------------------------------------------------------------
+
+### 6.1 Cadastrar
+# @name novaCategoria
+POST {{baseUrl}}/categorias
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "nome": "Cargueiras", "descricao": "Motos elétricas para carga leve." }
+
+###
+@idCategoriaNova = {{novaCategoria.response.body.categoria.codCategoria}}
+
+### 6.2 Categoria repetida -> 409
+POST {{baseUrl}}/categorias
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "nome": "Cargueiras" }
+
+### 6.3 PUT
+PUT {{baseUrl}}/categorias/{{idCategoriaNova}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "nome": "Cargueiras Elétricas", "descricao": "Motos elétricas para carga leve e entregas." }
+
+### 6.4 PATCH
+PATCH {{baseUrl}}/categorias/{{idCategoriaNova}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "descricao": "Descrição atualizada." }
+
+### 6.5 DELETE
+DELETE {{baseUrl}}/categorias/{{idCategoriaNova}}
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------------------------------------------------------------------
+### 7. PRODUTOS (ADMIN)
+### ---------------------------------------------------------------------
+
+### 7.1 Categoria inexistente -> 404
+POST {{baseUrl}}/produtos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "idCategoria": 9999, "nome": "Moto Fantasma", "preco": 10000 }
+
+### 7.2 Cadastrar produto
+# @name novoProduto
+POST {{baseUrl}}/produtos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{
+  "idCategoria": 1,
+  "nome": "Volt Teste 1500",
+  "descricao": "Produto criado pelo teste de integração.",
+  "preco": 9990.00,
+  "imagem_url": null,
+  "ativo": true
+}
+
+###
+@idProdutoNovo = {{novoProduto.response.body.produto.codProduto}}
+
+### 7.3 PUT
+PUT {{baseUrl}}/produtos/{{idProdutoNovo}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{
+  "idCategoria": 1,
+  "nome": "Volt Teste 1500 Plus",
+  "descricao": "Descrição atualizada.",
+  "preco": 10490.00,
+  "imagem_url": null,
+  "ativo": true
+}
+
+### 7.4 PATCH
+PATCH {{baseUrl}}/produtos/{{idProdutoNovo}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "preco": 10290.00 }
+
+### ---------------------------------------------------------------------
+### 8. ESTOQUE (ADMIN)
+### ---------------------------------------------------------------------
+
+### 8.1 Criar estoque do produto novo
+# @name novoEstoque
+POST {{baseUrl}}/estoque
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "idProduto": {{idProdutoNovo}}, "quantidade_atual": 5, "quantidade_minima": 2 }
+
+###
+@idEstoqueNovo = {{novoEstoque.response.body.estoque.codEstoque}}
+
+### 8.2 Estoque duplicado -> 409
+POST {{baseUrl}}/estoque
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "idProduto": {{idProdutoNovo}} }
+
+### 8.3 Listar / buscar
+GET {{baseUrl}}/estoque
+Authorization: Bearer {{tokenAdmin}}
+
+###
+GET {{baseUrl}}/estoque/buscar?nome=teste
+Authorization: Bearer {{tokenAdmin}}
+
+###
+GET {{baseUrl}}/estoque/{{idEstoqueNovo}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 8.4 Entrada de 10 unidades
+POST {{baseUrl}}/estoque/{{idEstoqueNovo}}/movimentar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "tipo": "ENTRADA", "quantidade": 10 }
+
+### 8.5 Saída maior que o disponível -> 400
+POST {{baseUrl}}/estoque/{{idEstoqueNovo}}/movimentar
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "tipo": "SAIDA", "quantidade": 999 }
+
+### 8.6 PUT
+PUT {{baseUrl}}/estoque/{{idEstoqueNovo}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "quantidade_atual": 8, "quantidade_minima": 3 }
+
+### 8.7 PATCH
+PATCH {{baseUrl}}/estoque/{{idEstoqueNovo}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "quantidade_minima": 4 }
+
+### ---------------------------------------------------------------------
+### 9. PEDIDOS / CHECKOUT (regras de desconto, frete e estoque)
+### ---------------------------------------------------------------------
+
+### 9.1 Pedido sem login -> 401
+POST {{baseUrl}}/pedidos
+Content-Type: {{json}}
+
+{ "itens": [{ "idProduto": 1, "quantidade": 1 }] }
+
+### 9.2 Sem endereço de entrega -> 400
+POST {{baseUrl}}/pedidos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{ "itens": [{ "idProduto": 1, "quantidade": 1 }] }
+
+### 9.3 Produto sem estoque (id 8 = Trilha Mini, estoque 0 no seed) -> 400
+POST {{baseUrl}}/pedidos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{
+  "itens": [{ "idProduto": 8, "quantidade": 1 }],
+  "entrega": { "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro", "localidade": "Florianópolis", "uf": "SC", "numero": "20" }
+}
+
+### 9.4 Quantidade maior que o estoque -> 400
+POST {{baseUrl}}/pedidos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{
+  "itens": [{ "idProduto": 1, "quantidade": 999 }],
+  "entrega": { "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "bairro": "Centro", "localidade": "Florianópolis", "uf": "SC", "numero": "20" }
+}
+
+### 9.5 Pedido válido: 2 motos => 5% de desconto; estoque é deduzido
+# @name pedido
+POST {{baseUrl}}/pedidos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{
+  "itens": [
+    { "idProduto": 1, "quantidade": 1 },
+    { "idProduto": 2, "quantidade": 1 }
+  ],
+  "entrega": {
+    "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "complemento": "Apto 2",
+    "bairro": "Centro", "localidade": "Florianópolis", "uf": "SC", "numero": "20"
+  }
+}
+
+###
+@idPedido = {{pedido.response.body.pedido.codPedido}}
+
+### 9.6 Histórico do cliente
+GET {{baseUrl}}/pedidos/meus-pedidos
+Authorization: Bearer {{tokenCliente}}
+
+### 9.7 Pedido por código (dono ou admin)
+GET {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenCliente}}
+
+### 9.8 ADMIN lista todos os pedidos
+GET {{baseUrl}}/pedidos
+Authorization: Bearer {{tokenAdmin}}
+
+### 9.9 Cliente não pode alterar pedido -> 403
+PATCH {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenCliente}}
+Content-Type: {{json}}
+
+{ "status": "PAGO" }
+
+### 9.10 ADMIN – PUT
+PUT {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "status": "PAGO" }
+
+### 9.11 ADMIN – PATCH
+PATCH {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "status": "ENVIADO" }
+
+### ---------------------------------------------------------------------
+### 10. ENTREGAS (ADMIN)
+### ---------------------------------------------------------------------
+
+### 10.1 Listar entregas
+GET {{baseUrl}}/entregas
+Authorization: Bearer {{tokenAdmin}}
+
+### 10.2 Entrega criada no checkout (código 1 se for o primeiro pedido)
+GET {{baseUrl}}/entregas/1
+Authorization: Bearer {{tokenAdmin}}
+
+### 10.3 PUT
+PUT {{baseUrl}}/entregas/1
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{
+  "cep": "88010-000", "logradouro": "Rua Felipe Schmidt", "complemento": "Apto 2",
+  "bairro": "Centro", "localidade": "Florianópolis", "uf": "SC", "numero": "20",
+  "dataEstimada": "2026-12-15", "codigoRastreio": "VR123456789BR", "statusEntrega": "EM_TRANSITO"
+}
+
+### 10.4 PATCH
+PATCH {{baseUrl}}/entregas/1
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "statusEntrega": "SAIU_PARA_ENTREGA" }
+
+### ---------------------------------------------------------------------
+### 11. ITENS DO PEDIDO (ADMIN)
+### ---------------------------------------------------------------------
+
+### 11.1 Listar
+GET {{baseUrl}}/itens-pedido
+Authorization: Bearer {{tokenAdmin}}
+
+### 11.2 Por código
+GET {{baseUrl}}/itens-pedido/1
+Authorization: Bearer {{tokenAdmin}}
+
+### 11.3 PATCH
+PATCH {{baseUrl}}/itens-pedido/1
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "quantidade": 1 }
+
+### ---------------------------------------------------------------------
+### 12. RELATÓRIOS (alimentam os gráficos Chart.js)
+### ---------------------------------------------------------------------
+
+### 12.1 Vendas por categoria
+GET {{baseUrl}}/relatorios/vendas
+Authorization: Bearer {{tokenAdmin}}
+
+### 12.2 Estoque atual x mínimo
+GET {{baseUrl}}/relatorios/estoque
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------------------------------------------------------------------
+### 13. CANCELAMENTO (devolve o estoque) E LIMPEZA
+### ---------------------------------------------------------------------
+
+### 13.1 Cancelar pedido -> estoque devolvido
+PATCH {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "status": "CANCELADO" }
+
+### 13.2 Pedido cancelado não pode ser reaberto -> 409
+PATCH {{baseUrl}}/pedidos/{{idPedido}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: {{json}}
+
+{ "status": "PAGO" }
+
+### 13.3 Remover registro de estoque
+DELETE {{baseUrl}}/estoque/{{idEstoqueNovo}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 13.4 Remover produto de teste
+DELETE {{baseUrl}}/produtos/{{idProdutoNovo}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 13.5 Remover usuário de teste (somente admin)
+DELETE {{baseUrl}}/usuarios/{{idCliente}}
+Authorization: Bearer {{tokenAdmin}}

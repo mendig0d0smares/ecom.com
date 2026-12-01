@@ -55,7 +55,7 @@ function verificarAdmin(req, res, next) {
 // ROTA INICIAL (HEALTH CHECK)
 // =========================================================================
 app.get('/', (req, res) => {
-    res.status(200).json({ message: 'API E-commerce Sucos Naturais ativa!' })
+    res.status(200).json({ message: 'API E-commerce Motos Elétricas ativa!' })
 })
 
 // =========================================================================
@@ -99,17 +99,17 @@ app.patch('/pedidos/:id', verificarToken, verificarAdmin, PedidoController.atual
 app.delete('/pedidos/:id', verificarToken, verificarAdmin, PedidoController.deletar)
 
 // --- Itens do Pedido ---
-app.post('/itens-pedido', verificarToken, ItemPedidoController.cadastrar)
-app.get('/itens-pedido', verificarToken, ItemPedidoController.listar)
-app.get('/itens-pedido/:id', verificarToken, ItemPedidoController.buscarPorId)
+app.post('/itens-pedido', verificarToken, verificarAdmin, ItemPedidoController.cadastrar)
+app.get('/itens-pedido', verificarToken, verificarAdmin, ItemPedidoController.listar)
+app.get('/itens-pedido/:id', verificarToken, verificarAdmin, ItemPedidoController.buscarPorId)
 app.put('/itens-pedido/:id', verificarToken, verificarAdmin, ItemPedidoController.atualizar)
 app.patch('/itens-pedido/:id', verificarToken, verificarAdmin, ItemPedidoController.atualizarParcial)
 app.delete('/itens-pedido/:id', verificarToken, verificarAdmin, ItemPedidoController.deletar)
 
 // --- Entregas ---
-app.post('/entregas', verificarToken, EntregaController.cadastrar)
-app.get('/entregas', verificarToken, EntregaController.listar)
-app.get('/entregas/:id', verificarToken, EntregaController.buscarPorId)
+app.post('/entregas', verificarToken, verificarAdmin, EntregaController.cadastrar)
+app.get('/entregas', verificarToken, verificarAdmin, EntregaController.listar)
+app.get('/entregas/:id', verificarToken, verificarAdmin, EntregaController.buscarPorId)
 app.put('/entregas/:id', verificarToken, verificarAdmin, EntregaController.atualizar)
 app.patch('/entregas/:id', verificarToken, verificarAdmin, EntregaController.atualizarParcial)
 app.delete('/entregas/:id', verificarToken, verificarAdmin, EntregaController.deletar)
@@ -131,6 +131,7 @@ app.post('/estoque', verificarToken, verificarAdmin, EstoqueController.cadastrar
 app.get('/estoque', verificarToken, verificarAdmin, EstoqueController.listar)
 app.get('/estoque/buscar', verificarToken, verificarAdmin, EstoqueController.buscarPorNomeProduto)
 app.get('/estoque/:id', verificarToken, verificarAdmin, EstoqueController.buscarPorId)
+app.post('/estoque/:id/movimentar', verificarToken, verificarAdmin, EstoqueController.movimentar)
 app.put('/estoque/:id', verificarToken, verificarAdmin, EstoqueController.atualizar)
 app.patch('/estoque/:id', verificarToken, verificarAdmin, EstoqueController.atualizarParcial)
 app.delete('/estoque/:id', verificarToken, verificarAdmin, EstoqueController.deletar)

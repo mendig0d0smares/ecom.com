@@ -116,6 +116,31 @@ module.exports = class EstoqueController {
         }
     }
 
+    // POST /estoque/:id/movimentar  { tipo: 'ENTRADA' | 'SAIDA', quantidade }
+    static async movimentar(req, res) {
+        try {
+            const { tipo, quantidade } = req.body
+            const qtd = Number(quantidade)
+
+            if (!['ENTRADA', 'SAIDA'].includes(tipo) || !Number.isInteger(qtd) || qtd <= 0) {
+                return res.status(400).json({ message: "Informe tipo ('ENTRADA' ou 'SAIDA') e uma quantidade inteira maior que zero!" })
+            }
+
+            const estoque = await Estoque.findByPk(req.params.id)
+            if (!estoque) return res.status(404).json({ message: 'Estoque não encontrado!' })
+
+            const atual = estoque.quantidade_atual ?? 0
+            if (tipo === 'SAIDA' && qtd > atual) {
+                return res.status(400).json({ message: `Saída maior que o estoque atual (${atual})!` })
+            }
+
+            await estoque.update({ quantidade_atual: tipo === 'ENTRADA' ? atual + qtd : atual - qtd })
+            return res.status(200).json({ message: `${tipo === 'ENTRADA' ? 'Entrada' : 'Saída'} registrada com sucesso!`, estoque })
+        } catch (err) {
+            return res.status(500).json({ message: 'Erro ao movimentar estoque.', error: err.message })
+        }
+    }
+
     // GET /relatorios/estoque
     static async relatorioEstoque(req, res) {
         try {

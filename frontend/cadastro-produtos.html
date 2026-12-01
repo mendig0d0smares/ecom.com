@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cadastro de Produtos – VoltRide</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header id="site-header"></header>
+
+    <main class="container section">
+        <div class="section-head">
+            <h1 style="font-size:1.8rem">Cadastro de Produtos</h1>
+            <button class="btn" id="btn-novo" type="button">+ Nova moto</button>
+        </div>
+
+        <!-- Formulário de produto -->
+        <form class="panel hidden" id="form-produto" novalidate>
+            <h2 id="form-titulo">Nova moto</h2>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="p-nome">Nome *</label>
+                    <input id="p-nome" maxlength="100" required>
+                </div>
+                <div class="field">
+                    <label for="p-categoria">Categoria *</label>
+                    <select id="p-categoria" required></select>
+                </div>
+                <div class="field">
+                    <label for="p-preco">Preço (R$) *</label>
+                    <input id="p-preco" type="number" min="0" step="0.01" inputmode="decimal" required>
+                </div>
+                <div class="field span-2">
+                    <label for="p-imagem">URL da imagem</label>
+                    <input id="p-imagem" type="url" maxlength="255" placeholder="https://...">
+                    <span class="hint">Se ficar em branco, será usada uma imagem padrão.</span>
+                </div>
+                <div class="field span-2">
+                    <label for="p-descricao">Descrição</label>
+                    <textarea id="p-descricao"></textarea>
+                </div>
+                <div class="field" id="grp-estoque-ini">
+                    <label for="p-estoque">Estoque inicial</label>
+                    <input id="p-estoque" type="number" min="0" step="1" value="0">
+                </div>
+                <div class="field" id="grp-estoque-min">
+                    <label for="p-minimo">Estoque mínimo</label>
+                    <input id="p-minimo" type="number" min="0" step="1" value="0">
+                </div>
+                <div class="field check span-2">
+                    <input id="p-ativo" type="checkbox" checked>
+                    <label for="p-ativo">Produto ativo (visível no catálogo)</label>
+                </div>
+            </div>
+            <div id="erro-produto"></div>
+            <div class="form-actions">
+                <button class="btn" type="submit" id="btn-salvar-produto">Salvar moto</button>
+                <button class="btn btn-ghost" type="button" id="btn-cancelar">Cancelar</button>
+            </div>
+        </form>
+
+        <!-- Lista de produtos -->
+        <div class="panel">
+            <div class="toolbar">
+                <div class="field">
+                    <label for="f-busca">Buscar moto</label>
+                    <input id="f-busca" type="search" placeholder="Nome da moto">
+                </div>
+                <div class="field">
+                    <label for="f-cat">Categoria</label>
+                    <select id="f-cat"><option value="">Todas</option></select>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table-stack">
+                    <thead>
+                        <tr><th></th><th>Moto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Situação</th><th>Ações</th></tr>
+                    </thead>
+                    <tbody id="tbody-produtos"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Categorias -->
+        <div class="panel">
+            <h2>Categorias</h2>
+            <form class="toolbar" id="form-categoria" novalidate>
+                <div class="field">
+                    <label for="c-nome">Nome da categoria</label>
+                    <input id="c-nome" maxlength="50" required>
+                </div>
+                <div class="field">
+                    <label for="c-desc">Descrição</label>
+                    <input id="c-desc">
+                </div>
+                <button class="btn" type="submit">Adicionar</button>
+            </form>
+            <ul class="cat-list" id="lista-categorias"></ul>
+        </div>
+    </main>
+
+    <!-- Movimentação de estoque -->
+    <dialog id="dlg-estoque">
+        <form class="dialog-body" id="form-estoque" method="dialog">
+            <button class="dialog-close" type="button" data-fechar aria-label="Fechar">&times;</button>
+            <h2 id="est-titulo">Estoque</h2>
+            <p id="est-resumo" class="muted"></p>
+            <div class="form-grid" id="est-mov">
+                <div class="field">
+                    <label for="est-tipo">Movimentação</label>
+                    <select id="est-tipo">
+                        <option value="ENTRADA">Entrada</option>
+                        <option value="SAIDA">Saída</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="est-qtd">Quantidade</label>
+                    <input id="est-qtd" type="number" min="1" step="1" value="1">
+                </div>
+            </div>
+            <div class="form-grid" id="est-novo">
+                <div class="field">
+                    <label for="est-ini">Quantidade inicial</label>
+                    <input id="est-ini" type="number" min="0" step="1" value="0">
+                </div>
+            </div>
+            <div class="form-grid" style="margin-top:12px">
+                <div class="field span-2">
+                    <label for="est-min">Estoque mínimo (alerta)</label>
+                    <input id="est-min" type="number" min="0" step="1" value="0">
+                </div>
+            </div>
+            <div id="est-erro"></div>
+            <div class="form-actions">
+                <button class="btn" type="submit" id="est-salvar">Registrar</button>
+                <button class="btn btn-ghost" type="button" data-fechar>Fechar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <footer id="site-footer"></footer>
+    <script src="js/app.js"></script>
+    <script src="js/pages/cadastro-produtos.js"></script>
+</body>
+</html>

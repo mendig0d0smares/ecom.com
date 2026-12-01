@@ -3,9 +3,11 @@ const jwt = require('jsonwebtoken')
 const { Op } = require('sequelize')
 const { Usuario } = require('../models/rel')
 
+const CAMPOS_ENDERECO = ['cep', 'logradouro', 'complemento', 'bairro', 'localidade', 'uf', 'numero']
+
 function validarCPF(cpf) {
     if (!cpf) return false
-    const limpo = cpf.replace(/[^\d]+/g, '')
+    const limpo = String(cpf).replace(/[^\d]+/g, '')
     if (limpo.length !== 11 || /^(\d)\1+$/.test(limpo)) return false
 
     let soma = 0
@@ -23,23 +25,67 @@ function validarCPF(cpf) {
     return true
 }
 
+// Padroniza o CPF como 000.000.000-00 (garante a unicidade independente da máscara enviada)
+function formatarCPF(cpf) {
+    const l = String(cpf).replace(/\D/g, '')
+    return `${l.slice(0, 3)}.${l.slice(3, 6)}.${l.slice(6, 9)}-${l.slice(9, 11)}`
+}
+
+function ehAdmin(req) {
+    return req.usuario?.tipo_usuario === 'ADMIN'
+}
+
+// Cliente só mexe nos próprios dados; administrador mexe em qualquer um
+function podeAcessar(req, id) {
+    return ehAdmin(req) || String(req.usuario?.codUsuario) === String(id)
+}
+
+// Verifica se já existe outro usuário com o mesmo e-mail ou CPF
+async function buscarConflito(email, cpf, idIgnorar) {
+    const condicoes = []
+    if (email) condicoes.push({ email })
+    if (cpf) condicoes.push({ cpf })
+    if (condicoes.length === 0) return null
+
+    const where = { [Op.or]: condicoes }
+    if (idIgnorar) where.codUsuario = { [Op.ne]: idIgnorar }
+    return Usuario.findOne({ where })
+}
+
+function extrairEndereco(body) {
+    const endereco = {}
+    for (const campo of CAMPOS_ENDERECO) {
+        if (body[campo] !== undefined) endereco[campo] = body[campo] === '' ? null : body[campo]
+    }
+    return endereco
+}
+
 module.exports = class UsuarioController {
-    // POST /usuarios
+    // POST /usuarios  (público: sempre cria CLIENTE)
     static async cadastrar(req, res) {
         try {
-            const { nome, email, senha, telefone, cpf, identidade, tipo_usuario } = req.body
+            const { nome, email, senha, telefone, cpf, identidade } = req.body
 
             if (!nome || !email || !senha || !telefone || !cpf) {
                 return res.status(400).json({ message: 'Preencha todos os campos obrigatórios!' })
+            }
+
+            const { cep, logradouro, bairro, localidade, uf, numero } = req.body
+            if (!cep || !logradouro || !bairro || !localidade || !uf || !numero) {
+                return res.status(400).json({ message: 'O preenchimento do endereço é obrigatório!' })
+            }
+
+            if (String(senha).length < 6) {
+                return res.status(400).json({ message: 'A senha deve ter pelo menos 6 caracteres!' })
             }
 
             if (!validarCPF(cpf)) {
                 return res.status(400).json({ message: 'CPF inválido!' })
             }
 
-            const usuarioExistente = await Usuario.findOne({
-                where: { [Op.or]: [{ email }, { cpf }] }
-            })
+            const cpfFormatado = formatarCPF(cpf)
+
+            const usuarioExistente = await buscarConflito(email, cpfFormatado)
             if (usuarioExistente) {
                 return res.status(409).json({ message: 'E-mail ou CPF já cadastrado!' })
             }
@@ -52,9 +98,12 @@ module.exports = class UsuarioController {
                 email,
                 senha: senhaHash,
                 telefone,
-                cpf,
+                cpf: cpfFormatado,
                 identidade: identidade || null,
-                tipo_usuario: tipo_usuario || 'CLIENTE'
+                ...extrairEndereco(req.body),
+                // Segurança: o tipo nunca vem do corpo da requisição pública.
+                // Administradores são criados pelo seed.js ou por outro ADMIN (PUT/PATCH).
+                tipo_usuario: 'CLIENTE'
             })
 
             const { senha: _, ...usuarioSemSenha } = novoUsuario.toJSON()
@@ -73,13 +122,14 @@ module.exports = class UsuarioController {
             }
 
             const usuario = await Usuario.findOne({ where: { email } })
+            // Mesma resposta para e-mail inexistente e senha errada (evita descobrir e-mails cadastrados)
             if (!usuario) {
-                return res.status(404).json({ message: 'Usuário não encontrado!' })
+                return res.status(401).json({ message: 'E-mail ou senha incorretos!' })
             }
 
             const senhaValida = await bcrypt.compare(senha, usuario.senha)
             if (!senhaValida) {
-                return res.status(401).json({ message: 'Senha incorreta!' })
+                return res.status(401).json({ message: 'E-mail ou senha incorretos!' })
             }
 
             const token = jwt.sign(
@@ -103,7 +153,7 @@ module.exports = class UsuarioController {
         }
     }
 
-    // GET /usuarios
+    // GET /usuarios (admin)
     static async listar(req, res) {
         try {
             const usuarios = await Usuario.findAll({ attributes: { exclude: ['senha'] } })
@@ -131,6 +181,10 @@ module.exports = class UsuarioController {
     // GET /usuarios/:id
     static async buscarPorId(req, res) {
         try {
+            if (!podeAcessar(req, req.params.id)) {
+                return res.status(403).json({ message: 'Você só pode acessar os seus próprios dados!' })
+            }
+
             const usuario = await Usuario.findByPk(req.params.id, {
                 attributes: { exclude: ['senha'] }
             })
@@ -143,7 +197,7 @@ module.exports = class UsuarioController {
         }
     }
 
-    // GET /usuarios/buscar?nome=...
+    // GET /usuarios/buscar?nome=... (admin)
     static async buscarPorNome(req, res) {
         try {
             const { nome } = req.query
@@ -165,6 +219,10 @@ module.exports = class UsuarioController {
             const { id } = req.params
             const { nome, email, senha, telefone, cpf, identidade, tipo_usuario } = req.body
 
+            if (!podeAcessar(req, id)) {
+                return res.status(403).json({ message: 'Você só pode alterar os seus próprios dados!' })
+            }
+
             const usuario = await Usuario.findByPk(id)
             if (!usuario) {
                 return res.status(404).json({ message: 'Usuário não encontrado!' })
@@ -178,8 +236,28 @@ module.exports = class UsuarioController {
                 return res.status(400).json({ message: 'CPF inválido!' })
             }
 
-            const dadosAtualizados = { nome, email, telefone, cpf, identidade, tipo_usuario }
+            const cpfFormatado = formatarCPF(cpf)
+            const conflito = await buscarConflito(email, cpfFormatado, usuario.codUsuario)
+            if (conflito) {
+                return res.status(409).json({ message: 'E-mail ou CPF já pertence a outro usuário!' })
+            }
+
+            const dadosAtualizados = {
+                nome, email, telefone,
+                cpf: cpfFormatado,
+                identidade: identidade || null,
+                ...extrairEndereco(req.body)
+            }
+
+            // Somente ADMIN pode alterar o tipo de usuário
+            if (tipo_usuario !== undefined && ehAdmin(req)) {
+                dadosAtualizados.tipo_usuario = tipo_usuario
+            }
+
             if (senha) {
+                if (String(senha).length < 6) {
+                    return res.status(400).json({ message: 'A senha deve ter pelo menos 6 caracteres!' })
+                }
                 const salt = await bcrypt.genSalt(10)
                 dadosAtualizados.senha = await bcrypt.hash(senha, salt)
             }
@@ -196,18 +274,47 @@ module.exports = class UsuarioController {
     static async atualizarParcial(req, res) {
         try {
             const { id } = req.params
-            const dados = { ...req.body }
+
+            if (!podeAcessar(req, id)) {
+                return res.status(403).json({ message: 'Você só pode alterar os seus próprios dados!' })
+            }
 
             const usuario = await Usuario.findByPk(id)
             if (!usuario) {
                 return res.status(404).json({ message: 'Usuário não encontrado!' })
             }
 
-            if (dados.cpf && !validarCPF(dados.cpf)) {
-                return res.status(400).json({ message: 'CPF inválido!' })
+            // Lista de campos permitidos (o resto é ignorado)
+            const permitidos = ['nome', 'email', 'telefone', 'cpf', 'identidade', 'senha', ...CAMPOS_ENDERECO]
+            if (ehAdmin(req)) permitidos.push('tipo_usuario')
+
+            const dados = {}
+            for (const campo of permitidos) {
+                if (req.body[campo] !== undefined) dados[campo] = req.body[campo]
+            }
+
+            if (Object.keys(dados).length === 0) {
+                return res.status(400).json({ message: 'Nenhum campo válido informado para atualização!' })
+            }
+
+            if (dados.cpf) {
+                if (!validarCPF(dados.cpf)) {
+                    return res.status(400).json({ message: 'CPF inválido!' })
+                }
+                dados.cpf = formatarCPF(dados.cpf)
+            }
+
+            if (dados.email || dados.cpf) {
+                const conflito = await buscarConflito(dados.email, dados.cpf, usuario.codUsuario)
+                if (conflito) {
+                    return res.status(409).json({ message: 'E-mail ou CPF já pertence a outro usuário!' })
+                }
             }
 
             if (dados.senha) {
+                if (String(dados.senha).length < 6) {
+                    return res.status(400).json({ message: 'A senha deve ter pelo menos 6 caracteres!' })
+                }
                 const salt = await bcrypt.genSalt(10)
                 dados.senha = await bcrypt.hash(dados.senha, salt)
             }
@@ -220,7 +327,7 @@ module.exports = class UsuarioController {
         }
     }
 
-    // DELETE /usuarios/:id
+    // DELETE /usuarios/:id (admin)
     static async deletar(req, res) {
         try {
             const usuario = await Usuario.findByPk(req.params.id)
